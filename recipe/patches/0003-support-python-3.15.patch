@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jeongseok Lee <jeongseok@meta.com>
+Date: Sun, 29 Nov 2026 17:28:27 -0800
+Subject: [PATCH] Compare dataclass defaults with dataclasses.MISSING
+
+Python 3.15 turned dataclasses.MISSING into a sentinel and removed the
+private _MISSING_TYPE class that fairseq imports. Compare against
+dataclasses.MISSING instead, which works on every Python version.
+configs.py also imports omegaconf's MISSING, so refer to the dataclasses
+one through the module there.
+---
+ fairseq/dataclass/configs.py    | 5 +++--
+ fairseq/dataclass/initialize.py | 4 ++--
+ fairseq/dataclass/utils.py      | 4 ++--
+ 3 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/fairseq/dataclass/configs.py b/fairseq/dataclass/configs.py
+index f64299c..45b5b30 100644
+--- a/fairseq/dataclass/configs.py
++++ b/fairseq/dataclass/configs.py
+@@ -5,7 +5,8 @@
+ 
+ import os
+ import sys
+-from dataclasses import _MISSING_TYPE, dataclass, field
++import dataclasses
++from dataclasses import dataclass, field
+ from typing import Any, List, Optional
+ 
+ import torch
+@@ -60,7 +61,7 @@ class FairseqDataclass:
+                 return getattr(self, attribute_name)
+ 
+         f = self.__dataclass_fields__[attribute_name]
+-        if not isinstance(f.default_factory, _MISSING_TYPE):
++        if f.default_factory is not dataclasses.MISSING:
+             return f.default_factory()
+         return f.default
+ 
+diff --git a/fairseq/dataclass/initialize.py b/fairseq/dataclass/initialize.py
+index ad889b7..6a9cb29 100644
+--- a/fairseq/dataclass/initialize.py
++++ b/fairseq/dataclass/initialize.py
+@@ -5,7 +5,7 @@
+ """isort:skip_file"""
+ 
+ import logging
+-from dataclasses import _MISSING_TYPE
++import dataclasses
+ from hydra.core.config_store import ConfigStore
+ from fairseq.dataclass.configs import FairseqConfig
+ from omegaconf import DictConfig, OmegaConf
+@@ -22,7 +22,7 @@ def hydra_init(cfg_name="config") -> None:
+     for k in FairseqConfig.__dataclass_fields__:
+         f = FairseqConfig.__dataclass_fields__[k]
+         v = f.default
+-        if not isinstance(f.default_factory, _MISSING_TYPE):
++        if f.default_factory is not dataclasses.MISSING:
+             v = f.default_factory()
+         try:
+             cs.store(name=k, node=v)
+diff --git a/fairseq/dataclass/utils.py b/fairseq/dataclass/utils.py
+index 43fd41b..84912d3 100644
+--- a/fairseq/dataclass/utils.py
++++ b/fairseq/dataclass/utils.py
+@@ -9,7 +9,7 @@ import logging
+ import os
+ import re
+ from argparse import ArgumentError, ArgumentParser, Namespace
+-from dataclasses import _MISSING_TYPE, MISSING, is_dataclass
++from dataclasses import MISSING, is_dataclass
+ from enum import Enum
+ from typing import Any, Dict, List, Optional, Tuple, Type
+ 
+@@ -225,7 +225,7 @@ def _override_attr(
+         return overrides
+ 
+     def get_default(f):
+-        if not isinstance(f.default_factory, _MISSING_TYPE):
++        if f.default_factory is not MISSING:
+             return f.default_factory()
+         return f.default
+ 
